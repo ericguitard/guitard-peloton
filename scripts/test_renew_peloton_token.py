@@ -40,6 +40,20 @@ class RenewalTests(unittest.TestCase):
             with self.assertRaises(renewal.RenewalError):
                 renewal.renew(force=True)
 
+    def test_existing_bearer_prefixed_secret_matches_collector_behavior(self):
+        with patch.dict(os.environ, {"PELOTON_TOKEN": "Bearer old-access", "PELOTON_REFRESH_TOKEN": ""}), patch.object(renewal, "request_json", return_value={"id": "synthetic"}) as request, contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(renewal.renew(), "setup_required")
+            request.assert_called_once_with(renewal.PROFILE_URL, token="old-access")
+
+    def test_profile_request_uses_existing_report_client_headers(self):
+        response = io.StringIO('{"id":"synthetic"}')
+        with patch.object(renewal.urllib.request, "build_opener") as opener:
+            opener.return_value.open.return_value.__enter__.return_value = response
+            self.assertEqual(renewal.request_json(renewal.PROFILE_URL, token="synthetic"), {"id":"synthetic"})
+        request = opener.return_value.open.call_args.args[0]
+        self.assertEqual(request.get_header("Peloton-platform"), "web")
+        self.assertEqual(request.get_header("User-agent"), "Mozilla/5.0 (personal workout report)")
+
     def test_save_failure_does_not_repeat_refresh_grant(self):
         with patch.object(renewal, "request_json", side_effect=[None, {"access_token": "new-access", "refresh_token": "new-refresh"}]) as request, patch.object(renewal, "persist_secret", side_effect=renewal.RenewalError("safe failure")), patch.object(renewal, "mask"):
             with self.assertRaises(renewal.RenewalError): renewal.renew()

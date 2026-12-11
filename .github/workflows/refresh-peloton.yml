@@ -16,6 +16,10 @@ concurrency:
 jobs:
   refresh:
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    environment: peloton-authentication
+    concurrency:
+      group: peloton-authentication
+      cancel-in-progress: false
     name: Fetch and commit workout data
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -37,20 +41,17 @@ jobs:
       - name: Install collector dependency
         run: python -m pip install --disable-pip-version-check "requests==2.34.2"
 
-      - name: Check required secret
+      - name: Validate and renew Peloton credentials
         id: token
         env:
           PELOTON_TOKEN: ${{ secrets.PELOTON_TOKEN }}
-        run: |
-          if [ -z "$PELOTON_TOKEN" ]; then
-            echo "::error::PELOTON_TOKEN is not configured in repository Actions secrets."
-            exit 1
-          fi
+          PELOTON_REFRESH_TOKEN: ${{ secrets.PELOTON_REFRESH_TOKEN }}
+          PELOTON_CLIENT_ID: ${{ vars.PELOTON_CLIENT_ID }}
+          GH_TOKEN: ${{ secrets.PELOTON_SECRET_WRITE_TOKEN }}
+        run: python scripts/renew_peloton_token.py
 
       - name: Fetch from Peloton
         id: fetch
-        env:
-          PELOTON_TOKEN: ${{ secrets.PELOTON_TOKEN }}
         run: python collector/peloton_collector.py --out docs/data/peloton_data.json
 
       - name: Report Peloton fetch status

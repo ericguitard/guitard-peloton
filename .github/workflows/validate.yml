@@ -29,7 +29,10 @@ jobs:
           python-version: '3.12'
 
       - name: Validate Python sources
-        run: python -m compileall -q collector
+        run: python -m compileall -q collector scripts
+
+      - name: Test credential maintenance without secrets
+        run: python -m unittest discover -s scripts -p "test_*.py"
 
       - name: Install Vue compiler
         run: npm install --no-save --ignore-scripts @vue/compiler-dom@3.4.21

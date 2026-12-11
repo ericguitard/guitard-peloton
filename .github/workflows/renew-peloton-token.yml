@@ -1,0 +1,35 @@
+name: Maintain Peloton authentication
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "47 8 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  renew:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.PELOTON_AUTO_RENEW_ENABLED == 'true')
+    environment: peloton-authentication
+    concurrency:
+      group: peloton-authentication
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out trusted default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Renew, validate and save credentials
+        env:
+          PELOTON_TOKEN: ${{ secrets.PELOTON_TOKEN }}
+          PELOTON_REFRESH_TOKEN: ${{ secrets.PELOTON_REFRESH_TOKEN }}
+          PELOTON_CLIENT_ID: ${{ vars.PELOTON_CLIENT_ID }}
+          GH_TOKEN: ${{ secrets.PELOTON_SECRET_WRITE_TOKEN }}
+        run: python scripts/renew_peloton_token.py --force

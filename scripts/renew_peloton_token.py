@@ -30,7 +30,11 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def request_json(url, *, data=None, token=None):
-    headers = {"Accept": "application/json"}
+    headers = {
+        "Accept": "application/json",
+        "User-Agent": "Mozilla/5.0 (personal workout report)",
+        "Peloton-Platform": "web",
+    }
     if token:
         headers["Authorization"] = "Bearer " + token
     if data is not None:
@@ -92,7 +96,8 @@ def export_token(value):
 
 
 def renew(*, force=False):
-    access = os.environ.get("PELOTON_TOKEN", "")
+    # Match the existing collector's accepted secret format.
+    access = os.environ.get("PELOTON_TOKEN", "").removeprefix("Bearer ").strip()
     refresh = os.environ.get("PELOTON_REFRESH_TOKEN", "")
     client = os.environ.get("PELOTON_CLIENT_ID", "")
     writer = os.environ.get("GH_TOKEN", "")

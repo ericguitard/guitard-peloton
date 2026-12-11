@@ -101,14 +101,16 @@ def renew(*, force=False):
     refresh = os.environ.get("PELOTON_REFRESH_TOKEN", "")
     client = os.environ.get("PELOTON_CLIENT_ID", "")
     writer = os.environ.get("GH_TOKEN", "")
-    profile = request_json(PROFILE_URL, token=access) if access else None
-    healthy = isinstance(profile, dict) and bool(profile.get("id"))
     if not refresh or not client or not writer:
-        if healthy and not force:
+        if access and not force:
+            # The existing collector validates /api/me before fetching workouts.
+            # Optional, unconfigured renewal must not replace that established path.
             print("::warning::Automatic renewal is not configured. Add the refresh credential, matching client ID and secret-writer credential to the protected environment.")
             export_token(access)
             return "setup_required"
         raise RenewalError("Automatic renewal requires PELOTON_REFRESH_TOKEN, PELOTON_CLIENT_ID and PELOTON_SECRET_WRITE_TOKEN in the protected environment.")
+    profile = request_json(PROFILE_URL, token=access) if access else None
+    healthy = isinstance(profile, dict) and bool(profile.get("id"))
     if healthy and not force and token_expiry_hint(access) > time.time() + 7 * 86400:
         export_token(access)
         print("Peloton authentication is valid; renewal is not due.")

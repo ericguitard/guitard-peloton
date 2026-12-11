@@ -43,7 +43,9 @@ class RenewalTests(unittest.TestCase):
     def test_existing_bearer_prefixed_secret_matches_collector_behavior(self):
         with patch.dict(os.environ, {"PELOTON_TOKEN": "Bearer old-access", "PELOTON_REFRESH_TOKEN": ""}), patch.object(renewal, "request_json", return_value={"id": "synthetic"}) as request, contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(renewal.renew(), "setup_required")
-            request.assert_called_once_with(renewal.PROFILE_URL, token="old-access")
+            request.assert_not_called()
+            with open(os.environ["GITHUB_ENV"], encoding="utf-8") as output:
+                self.assertEqual(output.read().split("=", 1)[1].strip(), "old-access")
 
     def test_profile_request_uses_existing_report_client_headers(self):
         response = io.StringIO('{"id":"synthetic"}')

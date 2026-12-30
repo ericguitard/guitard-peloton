@@ -26,9 +26,9 @@ The purge is skipped when either value is missing. Never place the token in a va
 
 ### Automatic special-event badges
 
-Every Update fetches Peloton achievements and checks [Pelo Buddy’s badge catalogue](https://www.pelobuddy.com/list-peloton-badges/) for new current-year and future special events, including not-yet-earned badges. Peloton alone supplies earned counts. New Peloton event templates are also discovered directly, including older events earned later.
+Every Update fetches Peloton achievements and checks [Pelo Buddy’s badge catalogue](https://www.pelobuddy.com/list-peloton-badges/) for special events, including not-yet-earned badges. Existing catalogue cards are matched and refreshed across every year; new current-year and future events are discovered automatically. Peloton alone supplies earned counts. New Peloton event templates are also discovered directly, including older events earned later.
 
-New artwork is downloaded from approved public image stores without Peloton credentials and cached as raster images in the workout JSON. The report reads this catalogue on each refresh, so new badge cards do not require a code deployment. Existing historical cards remain available; changing earned status does not move the selected year.
+Artwork is re-fetched on every Update from approved public image stores without Peloton credentials, even when its URL is unchanged. Up to four public requests run concurrently. Peloton artwork is preferred, with a matching public catalogue copy as fallback if it is unavailable. Verified raster files are stored under `docs/badges/synced/` with content hashes in their names; workout JSON carries only small image paths. Changed artwork gets a new filename so browser/CDN caches cannot keep showing an old image. The report replaces existing artwork and adds new cards on refresh. Historical cards remain available, and changing earned status does not move the selected year.
 
 If the catalogue layout changes, a required source is unavailable, or new artwork cannot be safely loaded, Update fails visibly and retains the previous report. It never converts a failed Peloton response into an all-unearned catalogue. New unsupported image hosts require review before use.
 

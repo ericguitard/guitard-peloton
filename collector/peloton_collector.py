@@ -28,7 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
-from special_event_badges import BadgeSyncError, seed_catalogue, sync_catalogue
+from special_event_badges import BadgeSyncError, materialize_artwork, seed_catalogue, sync_catalogue
 
 # ---------------------------------------------------------------- settings
 HERE = Path(__file__).resolve().parent
@@ -246,7 +246,7 @@ def fetch_all(previous_data=None):
             ach, (previous_data or {}).get("special_event_badges", []), seed_catalogue(report))
     except BadgeSyncError as error:
         raise PelotonError(str(error)) from None
-    log.info("Special events: %d automatically discovered artwork entries", len(special_events))
+    log.info("Special events: %d refreshed artwork entries across all years", len(special_events))
 
     ov = p.get(f"/api/user/{uid}/overview", params={"version": 1})
     streaks = ov.get("streaks", {}) or {}
@@ -311,6 +311,10 @@ def main():
     out = Path(args.out)
     previous = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
     data = fetch_all(previous)
+    try:
+        materialize_artwork(data, out)
+    except BadgeSyncError as error:
+        raise PelotonError(str(error)) from None
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     log.info(f"Wrote {out} ({len(data['rows'])} workouts)")

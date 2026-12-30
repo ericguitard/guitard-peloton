@@ -45,4 +45,29 @@ for (const [name, year] of [['Holiday 2026', '2026'], ['Holiday 2022', '2022'], 
     assert.equal(cards[0].e, 2, 'Artwork changes do not alter Peloton earned counts');
   }
 }
+const futureEvents = ['2027', '2028', '2036', '2100'].map(year => ({ name: 'Future Event ' + year, year, image: localImage }));
+const futureCatalogue = evaluate(futureEvents, { 'Future Event 2027': { count: 2, cat: 'Special Events' } });
+for (const event of futureEvents) {
+  assert.equal(futureCatalogue.find(b => b.n === event.name).src, localImage, 'Future-year actual image path is retained');
+}
+const navStart = source.indexOf('const bv = st.badgeView;');
+const navEnd = source.indexOf('const groups = [];', navStart);
+assert.ok(navStart >= 0 && navEnd > navStart);
+const navCode = source.slice(navStart, navEnd) + '\nnav = { badgeYears, badgeYear, badgePage, badgeTotalPages, bEarned, shown };';
+const navigation = (selectedYear, view = 'all') => {
+  const context = { BADGES: futureCatalogue, st: { badgeYear: selectedYear, badgeView: view, badgePage: 1 } };
+  vm.runInNewContext(navCode, context);
+  return context.nav;
+};
+const existingSelection = navigation('2026');
+assert.equal(existingSelection.badgeYear, '2026', 'New years never move the selected year');
+for (const event of futureEvents) {
+  const nav = navigation(event.year);
+  assert.ok(Array.from(nav.badgeYears).includes(event.year), 'Future years are navigable without workout-year data');
+  assert.equal(nav.badgeYear, event.year);
+  assert.equal(nav.shown.length, 1);
+}
+assert.equal(navigation('2027', 'earned').bEarned, 1);
+assert.equal(navigation('2027', 'missing').shown.length, 0);
+assert.equal(navigation('2028', 'missing').shown.length, 1);
 console.log('Dynamic badge discovery, artwork, year, status transitions, aliases and unsafe-image rejection passed.');

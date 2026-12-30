@@ -23,6 +23,7 @@ ALIASES = {"top102026": "pelotons2026countdowns", "oopsbritneyweek": "oopswedidi
            "listeningpartyallforone2023": "afolisteningparty", "blackhistorymonth2023": "blackhistorymonth",
            "alextoussaintsridetogreatnessparticipation": "atsrtgparticipation"}
 MAX_TOTAL_IMAGE_BYTES = 64_000_000
+EVENT_YEAR = re.compile(r"\b([2-9]\d{3})\b")
 
 
 class BadgeSyncError(Exception):
@@ -131,7 +132,7 @@ def parse_catalogue(html, year):
     # surrounding catalogue year, never the date the member earned an old badge.
     result = []
     for row in parser.rows:
-        years = re.findall(r"\b(20\d{2})\b", row["name"])
+        years = EVENT_YEAR.findall(row["name"])
         if years:
             year = years[-1]
         result.append(dict(row, year=str(year)))
@@ -173,7 +174,7 @@ def sync_catalogue(achievements, previous, seed, *, download=public_bytes, now=N
             candidates[(key(badge["name"]), badge["year"])] = badge
     # Keep historical discovered entries when the public list removes a section.
     for b in previous:
-        if isinstance(b, dict) and isinstance(b.get("name"), str) and re.fullmatch(r"20\d{2}", str(b.get("year", ""))):
+        if isinstance(b, dict) and isinstance(b.get("name"), str) and re.fullmatch(r"[2-9]\d{3}", str(b.get("year", ""))):
             b = canonical(b)
             candidates.setdefault((key(b["name"]), b["year"]), b)
     for category in categories:
@@ -187,7 +188,7 @@ def sync_catalogue(achievements, previous, seed, *, download=public_bytes, now=N
             name = template.get("name")
             if not isinstance(name, str) or not name.strip() or len(name) > 200:
                 continue
-            years = re.findall(r"\b(20\d{2})\b", name)
+            years = EVENT_YEAR.findall(name)
             badge_year = years[-1] if years else known_years.get(key(name), year)
             if int(badge_year) > int(year) + 1:
                 raise BadgeSyncError("A badge year was outside the expected range.")

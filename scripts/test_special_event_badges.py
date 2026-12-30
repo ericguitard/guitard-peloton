@@ -40,6 +40,45 @@ class SpecialEventTests(unittest.TestCase):
         self.assertTrue(result[0]["image"].startswith("data:image/png;base64,"))
         self.assertNotIn("count", result[0])
 
+    def test_calendar_rollover_discovers_future_years_without_changing_baseline(self):
+        baseline = copy.deepcopy(self.seed)
+        for calendar_year, event_year in [(2026, 2027), (2027, 2028), (2028, 2029), (2035, 2036), (2099, 2100)]:
+            with self.subTest(calendar_year=calendar_year, event_year=event_year):
+                name = f"New Year Event {event_year}"
+                html = section(name) + self.html
+                result = badges.sync_catalogue(self.achievements, [], self.seed,
+                    download=lambda u, limit: html.encode() if u == badges.CATALOGUE_URL else PNG,
+                    now=datetime(calendar_year, 12, 30, tzinfo=timezone.utc))
+                card = next(b for b in result if b["name"] == name)
+                self.assertEqual(card["year"], str(event_year))
+                self.assertTrue(card["image"].startswith("data:image/png;base64,"))
+        self.assertEqual(self.seed, baseline)
+
+    def test_undated_new_badges_inherit_their_future_catalogue_year(self):
+        html = section("New Year Event 2027") + section("New Undated Event") + self.html
+        result = badges.sync_catalogue(self.achievements, [], self.seed,
+            download=lambda u, limit: html.encode() if u == badges.CATALOGUE_URL else PNG, now=NOW)
+        self.assertEqual(next(b for b in result if b["name"] == "New Undated Event")["year"], "2027")
+
+    def test_future_year_from_peloton_is_discovered_before_public_listing(self):
+        for year in [2027, 2028, 2035, 2100]:
+            with self.subTest(year=year):
+                name = f"New Peloton Event {year}"
+                achievements = {"categories": [{"name": "Special Events", "achievements": [
+                    {"count": 0, "template": {"name": name, "image_url": API_IMAGE}}]}]}
+                result = badges.sync_catalogue(achievements, [], self.seed, download=self.download,
+                    now=datetime(year, 1, 1, tzinfo=timezone.utc))
+                card = next(b for b in result if b["name"] == name)
+                self.assertEqual(card["year"], str(year))
+                self.assertEqual(card["source_url"], API_IMAGE)
+
+    def test_discovered_year_is_retained_after_calendar_rollover(self):
+        previous = [{"name": "Future Event 2100", "year": "2100", "source_url": IMAGE,
+                     "image": badges.raster_data_url(PNG)}]
+        result = badges.sync_catalogue(self.achievements, previous, self.seed, download=self.download,
+            now=datetime(2101, 1, 1, tzinfo=timezone.utc))
+        self.assertEqual(next(b for b in result if b["name"] == "Future Event 2100")["year"], "2100")
+
     def test_peloton_can_discover_event_before_public_catalogue(self):
         self.achievements["categories"][0]["achievements"] = [
             {"count": 0, "template": {"name": "New Event 2027", "image_url": API_IMAGE}}]

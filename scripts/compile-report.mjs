@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { buildAnnual } from "./annual-challenges.mjs";
 import { compile } from "@vue/compiler-dom";
 const input = process.argv[2] ?? "docs/index.html";
 const output = process.argv[3] ?? input;
@@ -78,7 +79,7 @@ replaceChallengeSource('x.cal || 0, t]);', "x.cal || 0, t, String(x.title || '')
 // counting choices, while retaining all other active filters.
 replaceChallengeSource('const timed = RD.filter(', "const timed = RX('q').filter(");
 replaceChallengeSource("bar: selected ? C.TXT : C.SLATE, row: selected ? 'background: #FDF0F1'", "bar: selected ? C.TXT : (F.q ? C.FADE : C.SLATE), row: selected ? 'background: #EEF2F8; font-weight: 700'");
-replaceChallengeSource('badges: badges, generated:', 'badges: badges, specialEventBadges: Array.isArray(j.special_event_badges) ? j.special_event_badges : [], activeChallenges: Array.isArray(j.active_challenges) ? j.active_challenges : null, annualProgress: j.annual_progress || {}, generated:');
+replaceChallengeSource('badges: badges, generated:', 'badges: badges, specialEventBadges: Array.isArray(j.special_event_badges) ? j.special_event_badges : [], activeChallenges: Array.isArray(j.active_challenges) ? j.active_challenges : null, annualProgress: j.annual_progress || {}, annualChallenges: j.annual_challenges || {}, generated:');
 const catalogueStart = source.indexOf('const ACTIVE_CHALLENGES = [');
 const catalogueEnd = source.indexOf('\n];', catalogueStart);
 if (catalogueStart < 0 || catalogueEnd < 0) throw new Error('Fixed challenge catalogue was not found');
@@ -183,20 +184,21 @@ formatSource("const hm = (m)", String.raw`const formatMetric = (value) => {
   return Number.isFinite(number) ? number.toLocaleString('en-CA', { maximumFractionDigits: 20 }) : String(value ?? '');
 };
 const hm = (m)`);
-formatSource('const yMin = sum(yRows, 4);', `const annualMinutes = (year, fallback) => {
-  const credited = this.state.loaded && this.state.loaded.annualProgress && this.state.loaded.annualProgress[String(year)];
-  const card = (ACTIVE_CHALLENGES || []).find((c) => c.title === 'The Annual ' + year);
-  const value = typeof credited === 'number' ? credited : card && card.value;
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback;
-};
-const yMin = annualMinutes(annY, sum(yRows, 4));
-const annualGoalReached = yMin >= GOAL;`);
-formatSource('if (t >= GOAL) { doneAt', 'if (annualGoalReached && t >= GOAL) { doneAt');
-formatSource('const m = sum(W.filter((r) => yearOf(r[0]) === y && r[0] <= eff), 4); annualYears.push', 'const m = annualMinutes(y, sum(W.filter((r) => yearOf(r[0]) === y && r[0] <= eff), 4)); annualYears.push');
-formatSource("pctTxt: Math.round(100 * yMin / GOAL) + '%'", "pctTxt: num(Math.round(100 * yMin / GOAL)) + '%'");
-formatSource("paceTxt: doneAt !== null ? 'Earned on ' + fd(doneAt)", "paceTxt: annualGoalReached ? (doneAt !== null ? 'Earned on ' + fd(doneAt) : 'Goal reached')");
-formatSource("needTxt: doneAt !== null ? 'Goal reached'", "needTxt: annualGoalReached ? 'Goal reached'");
-formatSource('(gap >= 0 || doneAt !== null)', '(gap >= 0 || annualGoalReached)');
+// Keep chart year selection independent; Annual uses calendar dates and joined
+// records, including completed years retained by the collector.
+formatSource('const GOAL = 20000;', '');
+const annualStart = source.indexOf('const annY =');
+const annualEnd = source.indexOf('earned.sort(', annualStart);
+if (annualStart < 0 || annualEnd < 0) throw new Error('Annual calculations were not found');
+source = source.slice(0, annualStart) + `const annY = st.mode === 'all' ? lastY : yearOf(s);
+const annualData = (${buildAnnual.toString()})(this.state.loaded && this.state.loaded.annualChallenges,
+  this.state.loaded && this.state.loaded.annualProgress,
+  W.reduce((totals, r) => { const y = String(yearOf(r[0])); totals[y] = (totals[y] || 0) + r[4]; return totals; }, {}),
+  st.mode === 'all' ? null : yearOf(s));
+const annual = annualData.annual, annualYears = annualData.annualYears;
+` + source.slice(annualEnd);
+formatSource('const years = []; for (let y = lastY; y >= yearOf(first); y--) years.push({ v: String(y), t: String(y) });',
+  "const years = [...new Set([...(Array.from({length: lastY - yearOf(first) + 1}, (_, i) => String(lastY - i))), ...annualData.years])].sort((a, b) => Number(b) - Number(a)).map((y) => ({v: y, t: y}));");
 
 // The activity card always browses complete 30-day windows anchored to the
 // viewer's local calendar date, independently of report/date filters or sync age.
@@ -404,6 +406,12 @@ const challengeHeadingIndex = template.indexOf(challengeHeading);
 const challengeSectionStart = template.lastIndexOf('<section', challengeHeadingIndex);
 if (challengeHeadingIndex < 0 || challengeSectionStart < 0) throw new Error("Active challenge section was not found");
 template = template.slice(0, challengeSectionStart) + annualBlock + '\n' + template.slice(challengeSectionStart);
+// The actual highest Peloton reward tier replaces the former fixed 20K target.
+template = template.replace('>20K</span>', '>{{annual.badge}}</span>')
+  .replace(annualHeading, '{{annual.title}} · {{annual.goalLabel}}')
+  .replace('Peloton’s yearly badge for 20,000 workout minutes', '{{annual.description}}')
+  .replace('/ 20,000 min · {{annual.pctTxt}}', '/ {{annual.goal}} min · {{annual.pctTxt}}');
+
 
 // The Overview already exposes the underlying streak and achievement data in
 // the other cards, so omit its redundant recent-achievements panel. Keep the

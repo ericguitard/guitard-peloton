@@ -37,3 +37,16 @@ If the catalogue layout changes, a required source is unavailable, or new artwor
 The report and `docs/data/peloton_data.json` are public. Workout history, badges, streaks, and the Peloton username in the JSON can be viewed by anyone. The page asks search engines not to index the data, but this does not make it private. Remove the public data or change hosting if you do not want it publicly available.
 
 Peloton’s API is unofficial and may change. If the collector fails, check the Actions run and refresh `PELOTON_TOKEN` if Peloton has expired it. The workflow pins third-party actions to commit SHAs; Dependabot checks for updates weekly.
+
+### Annual challenge synchronization
+
+Each Update discovers joined Annual challenges from Peloton and reads their full
+reward tiers, goals and credited progress. No future-year goal is assumed. Once
+Peloton lists a new Annual challenge and you have joined it, its year is added
+automatically, even before the first workout of that year. Completed Annual
+records remain in the Annual history and are refreshed by their known challenge
+IDs on subsequent Updates; completed cards remain hidden from Active Challenges.
+The Annual panel uses Peloton totals independently of workout filters. Older
+workout years without a saved Peloton goal are labelled Workout History rather
+than assigned an invented goal or earned status. If challenge data cannot be
+refreshed, Update reports failure and keeps the previous published workout data.

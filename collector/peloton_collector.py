@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
+from annual_challenges import sync_annual
 from special_event_badges import BadgeSyncError, materialize_artwork, seed_catalogue, sync_catalogue
 
 # ---------------------------------------------------------------- settings
@@ -264,6 +265,13 @@ def fetch_all(previous_data=None):
             params={"has_joined": "true", "_": int(time.time())},
         )
         challenge_progress = parse_challenge_progress(catalogue)
+        details_cache = {}
+        def get_detail(cid):
+            if cid not in details_cache:
+                details_cache[cid] = p.get(f"/api/user/{uid}/challenge/{cid}", params={"_": int(time.time())})
+            return details_cache[cid]
+        annual_challenges = sync_annual(catalogue, (previous_data or {}).get("annual_challenges", {}), get_detail)
+        annual_progress = {year: record["value"] for year, record in annual_challenges.items()}
         active_challenges = []
         seen = set()
         for item in catalogue["challenges"]:
@@ -272,22 +280,17 @@ def fetch_all(previous_data=None):
             if not isinstance(cid, str) or not re.fullmatch(r"[0-9a-f]{32}", cid) or cid in seen:
                 continue
             seen.add(cid)
-            annual_year = re.fullmatch(r"The Annual (\d{4})", str(summary.get("title", "")))
-            progress = item.get("progress") or {}
-            annual_value = challenge_field(progress, "metric_value", "metricValue")
-            if annual_year and challenge_number(annual_value) and challenge_field(progress, "has_joined", "hasJoined") is True:
-                # Keep credited Annual minutes even after its completed card is hidden.
-                annual_progress[annual_year.group(1)] = annual_value
-            # Details supply all reward tiers, including goals beyond the next badge.
-            details = p.get(f"/api/user/{uid}/challenge/{cid}")
+            # Reuse authoritative details for both Annual and active cards.
+            details = get_detail(cid)
             challenge = parse_active_challenge(details)
             if challenge is not None:
                 active_challenges.append(challenge)
+        log.info("Annual challenges: %d joined years refreshed", len(annual_challenges))
         log.info("Challenge progress: %d totals", len(challenge_progress))
         log.info("Active incomplete challenges: %d", len(active_challenges))
     except (requests.RequestException, PelotonError, TypeError, ValueError, AttributeError, KeyError, OverflowError):
         active_challenges = None
-        log.warning("Challenge progress unavailable; workout history is still updated")
+        raise PelotonError("Challenge goals or progress unavailable; keeping the previous report. Try Update again shortly.") from None
 
     return {
         "source": "peloton-api", "username": username,
@@ -300,6 +303,7 @@ def fetch_all(previous_data=None):
         "peloton_counts": counts,
         "challenge_progress": challenge_progress,
         "annual_progress": annual_progress,
+        "annual_challenges": annual_challenges,
         "active_challenges": active_challenges,
     }
 

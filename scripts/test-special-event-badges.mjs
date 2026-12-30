@@ -1,3 +1,4 @@
+import './test-monthly-challenges.mjs';
 import './test-annual-challenges.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';

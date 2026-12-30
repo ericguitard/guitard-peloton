@@ -24,6 +24,14 @@ The purge is skipped when either value is missing. Never place the token in a va
 
 ## Privacy and maintenance
 
+### Automatic special-event badges
+
+Every Update fetches Peloton achievements and checks [Pelo Buddy’s badge catalogue](https://www.pelobuddy.com/list-peloton-badges/) for new current-year and future special events, including not-yet-earned badges. Peloton alone supplies earned counts. New Peloton event templates are also discovered directly, including older events earned later.
+
+New artwork is downloaded from approved public image stores without Peloton credentials and cached as raster images in the workout JSON. The report reads this catalogue on each refresh, so new badge cards do not require a code deployment. Existing historical cards remain available; changing earned status does not move the selected year.
+
+If the catalogue layout changes, a required source is unavailable, or new artwork cannot be safely loaded, Update fails visibly and retains the previous report. It never converts a failed Peloton response into an all-unearned catalogue. New unsupported image hosts require review before use.
+
 The report and `docs/data/peloton_data.json` are public. Workout history, badges, streaks, and the Peloton username in the JSON can be viewed by anyone. The page asks search engines not to index the data, but this does not make it private. Remove the public data or change hosting if you do not want it publicly available.
 
 Peloton’s API is unofficial and may change. If the collector fails, check the Actions run and refresh `PELOTON_TOKEN` if Peloton has expired it. The workflow pins third-party actions to commit SHAs; Dependabot checks for updates weekly.

@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
+from special_event_badges import BadgeSyncError, seed_catalogue, sync_catalogue
 
 # ---------------------------------------------------------------- settings
 HERE = Path(__file__).resolve().parent
@@ -204,7 +205,7 @@ def parse_active_challenge(item, now=None):
             "display_unit": str(unit or "")[:100], "tiers": tiers}
 
 
-def fetch_all():
+def fetch_all(previous_data=None):
     """Return {source, username, generated, fields, rows, badges, streaks, peloton_counts}."""
     token = os.environ.get("PELOTON_TOKEN", "").strip()
     if not token:
@@ -238,6 +239,14 @@ def fetch_all():
             if a.get("count"):
                 badges.append({"name": t.get("name", ""), "category": cat.get("name", ""), "count": a.get("count", 0)})
     log.info(f"Achievements: {len(badges)} earned")
+
+    try:
+        report = (HERE.parent / "docs" / "index.html").read_text(encoding="utf-8")
+        special_events = sync_catalogue(
+            ach, (previous_data or {}).get("special_event_badges", []), seed_catalogue(report))
+    except BadgeSyncError as error:
+        raise PelotonError(str(error)) from None
+    log.info("Special events: %d automatically discovered artwork entries", len(special_events))
 
     ov = p.get(f"/api/user/{uid}/overview", params={"version": 1})
     streaks = ov.get("streaks", {}) or {}
@@ -285,6 +294,7 @@ def fetch_all():
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "fields": FIELDS, "rows": [[w[f] for f in FIELDS] for w in workouts],
         "badges": badges,
+        "special_event_badges": special_events,
         "streaks": {"current_weekly": streaks.get("current_weekly"), "best_weekly": streaks.get("best_weekly"),
                     "current_daily": streaks.get("current_daily")},
         "peloton_counts": counts,
@@ -298,8 +308,9 @@ def main():
     ap = argparse.ArgumentParser(description="Fetch your Peloton data into peloton_data.json")
     ap.add_argument("--out", default=str(JSON_OUT), help="where to write the JSON (default: next to this script)")
     args = ap.parse_args()
-    data = fetch_all()
     out = Path(args.out)
+    previous = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
+    data = fetch_all(previous)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     log.info(f"Wrote {out} ({len(data['rows'])} workouts)")

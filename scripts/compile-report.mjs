@@ -78,7 +78,7 @@ replaceChallengeSource('x.cal || 0, t]);', "x.cal || 0, t, String(x.title || '')
 // counting choices, while retaining all other active filters.
 replaceChallengeSource('const timed = RD.filter(', "const timed = RX('q').filter(");
 replaceChallengeSource("bar: selected ? C.TXT : C.SLATE, row: selected ? 'background: #FDF0F1'", "bar: selected ? C.TXT : (F.q ? C.FADE : C.SLATE), row: selected ? 'background: #EEF2F8; font-weight: 700'");
-replaceChallengeSource('badges: badges, generated:', 'badges: badges, activeChallenges: Array.isArray(j.active_challenges) ? j.active_challenges : null, annualProgress: j.annual_progress || {}, generated:');
+replaceChallengeSource('badges: badges, generated:', 'badges: badges, specialEventBadges: Array.isArray(j.special_event_badges) ? j.special_event_badges : [], activeChallenges: Array.isArray(j.active_challenges) ? j.active_challenges : null, annualProgress: j.annual_progress || {}, generated:');
 const catalogueStart = source.indexOf('const ACTIVE_CHALLENGES = [');
 const catalogueEnd = source.indexOf('\n];', catalogueStart);
 if (catalogueStart < 0 || catalogueEnd < 0) throw new Error('Fixed challenge catalogue was not found');
@@ -116,6 +116,20 @@ const replaceBadgeSource = (from, to) => {
   if (!source.includes(from)) throw new Error('Badge year transform did not match: ' + from.slice(0, 80));
   source = source.replace(from, to);
 };
+// New catalogue entries travel with workout JSON, so Update can add artwork
+// immediately without requiring a new report build. Counts still use Peloton.
+replaceBadgeSource('let BADGES = BADGES0;', `const catalogue = BADGES0.map((b) => Object.assign({}, b));
+const eventKey = (name, year) => (BALIAS[nb(name)] || nb(name)) + ':' + year;
+const eventPositions = new Map(catalogue.map((b, i) => [eventKey(b.n, b.y), i]));
+for (const event of this.state.loaded && this.state.loaded.specialEventBadges || []) {
+  if (!event || typeof event.name !== 'string' || !event.name.trim() || event.name.length > 200 || !/^20[0-9]{2}$/.test(String(event.year)) || typeof event.image !== 'string' || event.image.length > 2800000 || !/^data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(event.image)) continue;
+  const identity = eventKey(event.name, event.year), position = eventPositions.get(identity);
+  if (position !== undefined) catalogue[position].src = event.image;
+  else { eventPositions.set(identity, catalogue.length); catalogue.push({ n: event.name, y: String(event.year), e: 0, x: '', src: event.image }); }
+}
+catalogue.sort((a, b) => Number(b.y) - Number(a.y));
+let BADGES = catalogue;`);
+replaceBadgeSource('BADGES = BADGES0.map((b)', 'BADGES = catalogue.map((b)');
 replaceBadgeSource('badgePage: this.state.badgePage,', 'badgePage: this.state.badgePage, badgeYear: this.state.badgeYear,');
 replaceBadgeSource('badgePage: Number(uiSaved.badgePage) || 1,', 'badgePage: Number(uiSaved.badgePage) || 1, badgeYear: uiSaved.badgeYear,');
 const badgeLogicStart = source.indexOf('const bv = st.badgeView, bEarned');

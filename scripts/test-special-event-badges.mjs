@@ -27,5 +27,22 @@ const alias = { ...event, name: 'Peloton’s 2026 Countdowns', year: '2026' };
 const rows = evaluate([alias], { [alias.name]: { count: 1, cat: 'Special Events' } });
 assert.equal(rows.filter(b => /Top 10 2026|2026 Countdowns/.test(b.n)).length, 1);
 assert.equal(rows.find(b => b.n === 'Top 10 2026').e, 1);
+const gif = 'data:image/gif;base64,R0lGODlh';
+assert.equal(evaluate([{ ...event, image: gif }], {}).find(b => b.n === event.name).src, gif);
+const localImage = 'badges/synced/' + 'a'.repeat(64) + '.gif';
+assert.equal(evaluate([{ ...event, image: localImage }], {}).find(b => b.n === event.name).src, localImage);
+for (const invalid of ['badges/synced/../private.png', '/badges/synced/' + 'a'.repeat(64) + '.png', localImage + '?redirect=other']) {
+  assert.ok(!evaluate([{ ...event, image: invalid }], {}).some(b => b.n === event.name));
+}
 assert.ok(!evaluate([{ ...event, image: 'https://example.test/image.svg' }], {}).some(b => b.n === event.name));
+for (const [name, year] of [['Holiday 2026', '2026'], ['Holiday 2022', '2022'], ['Turkey Burn 2018', '2018']]) {
+  const changedImage = 'data:image/png;base64,' + Buffer.concat([Buffer.from('iVBORw0KGgo=', 'base64'), Buffer.from('new pixels')]).toString('base64');
+  for (const updatedImage of [image, changedImage]) {
+    const refreshed = evaluate([{ name, year, image: updatedImage }], { [name]: { count: 2, cat: 'Special Events' } });
+    const cards = refreshed.filter(b => b.n === name && b.y === year);
+    assert.equal(cards.length, 1, 'Refreshing an existing historical card never duplicates it');
+    assert.equal(cards[0].src, updatedImage, 'Existing artwork is replaced across all years');
+    assert.equal(cards[0].e, 2, 'Artwork changes do not alter Peloton earned counts');
+  }
+}
 console.log('Dynamic badge discovery, artwork, year, status transitions, aliases and unsafe-image rejection passed.');

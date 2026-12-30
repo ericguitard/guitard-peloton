@@ -122,7 +122,7 @@ replaceBadgeSource('let BADGES = BADGES0;', `const catalogue = BADGES0.map((b) =
 const eventKey = (name, year) => (BALIAS[nb(name)] || nb(name)) + ':' + year;
 const eventPositions = new Map(catalogue.map((b, i) => [eventKey(b.n, b.y), i]));
 for (const event of this.state.loaded && this.state.loaded.specialEventBadges || []) {
-  if (!event || typeof event.name !== 'string' || !event.name.trim() || event.name.length > 200 || !/^20[0-9]{2}$/.test(String(event.year)) || typeof event.image !== 'string' || event.image.length > 2800000 || !(/^(?:badges\\/synced\\/[a-f0-9]{64}\\.(?:png|jpg|webp|gif))$/.test(event.image) || /^data:image\\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(event.image))) continue;
+  if (!event || typeof event.name !== 'string' || !event.name.trim() || event.name.length > 200 || !/^[2-9][0-9]{3}$/.test(String(event.year)) || typeof event.image !== 'string' || event.image.length > 2800000 || !(/^(?:badges\\/synced\\/[a-f0-9]{64}\\.(?:png|jpg|webp|gif))$/.test(event.image) || /^data:image\\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(event.image))) continue;
   const identity = eventKey(event.name, event.year), position = eventPositions.get(identity);
   if (position !== undefined) catalogue[position].src = event.image;
   else { eventPositions.set(identity, catalogue.length); catalogue.push({ n: event.name, y: String(event.year), e: 0, x: '', src: event.image }); }

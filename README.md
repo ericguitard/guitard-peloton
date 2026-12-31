@@ -50,3 +50,14 @@ The Annual panel uses Peloton totals independently of workout filters. Older
 workout years without a saved Peloton goal are labelled Workout History rather
 than assigned an invented goal or earned status. If challenge data cannot be
 refreshed, Update reports failure and keeps the previous published workout data.
+
+### Monthly challenge synchronization
+
+Update rebuilds Active Challenges from Peloton's fresh joined-challenge catalogue
+and reads each challenge's full reward tiers and credited progress. There is no
+fixed list of monthly names, IDs, disciplines or years: 2027 and future months
+are discovered when available and active. Membership must be confirmed in both
+the catalogue and fresh details; this report never joins challenges for you.
+Completed, expired, upcoming and no-longer-joined cards are omitted. Changed goals,
+new challenge types and zero credited progress are supported. Collection failures
+preserve the previous published snapshot rather than report a successful stale sync.
